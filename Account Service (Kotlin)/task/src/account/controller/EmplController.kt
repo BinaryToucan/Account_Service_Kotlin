@@ -25,7 +25,7 @@ class EmplController(
      * Получение сведений зарплат за определенный месяц
      * @param period - год + месяц (например, "2025-01")
      */
-    @GetMapping("/payment")
+    @GetMapping("/payment/{period}")
     fun payment(auth: Authentication, @RequestParam period: YearMonth): ResponseEntity<Any> {
         val email = auth.name
 
