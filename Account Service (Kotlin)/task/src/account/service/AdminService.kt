@@ -1,18 +1,20 @@
 package account.service
 
+import account.exception.AdminCombinedException
+import account.exception.AdminLockException
+import account.exception.AdminRemoveException
+import account.exception.LastRoleRemoveException
+import account.exception.MissingRoleException
 import account.exception.UserNotFoundException
 import account.helpers.extensions.requireValidEmail
-import account.service.SecurityEventService
 import account.securityEvent.SecurityEventType
 import account.user.UserDTO
-import account.service.UserService
 import account.user.admin.AccessRequest
 import account.user.admin.AccessResponse
 import account.user.admin.OperationAccess
 import account.exception.RoleNotFoundException
 import account.user.role.OperationRole
 import account.user.role.RoleName
-import account.service.RoleService
 import account.user.toDto
 import org.springframework.stereotype.Service
 
@@ -52,7 +54,7 @@ class AdminService(
 
         if((role.name == RoleName.ADMINISTRATOR.name && user.roles.any { role -> role.name in arrayOf(RoleName.ACCOUNTANT.name, RoleName.USER.name, RoleName.AUDITOR.name) })
             || (role.name in arrayOf(RoleName.ACCOUNTANT.name, RoleName.USER.name, RoleName.AUDITOR.name) && user.roles.any { role -> role.name == RoleName.ADMINISTRATOR.name })) {
-            throw IllegalStateException("The user cannot combine administrative and business roles!")
+            throw AdminCombinedException()
         }
 
         user.roles.add(role)
@@ -83,15 +85,16 @@ class AdminService(
             ?: throw RoleNotFoundException()
 
         if(role.name == RoleName.ADMINISTRATOR.name){
-            throw IllegalStateException("Can't remove ADMINISTRATOR role!")
+            throw AdminRemoveException()
         }
 
+        // Если нет роли для удаления
         if(!user.roles.any{roleUser -> roleUser.name == role.name }){
-            throw IllegalStateException("The user does not have a role!")
+            throw MissingRoleException()
         }
 
         if(user.roles.count() == 1){
-            throw IllegalStateException("The user must have at least one role!")
+            throw LastRoleRemoveException()
         }
 
         user.roles.remove(role)
@@ -118,7 +121,7 @@ class AdminService(
             ?: throw UserNotFoundException()
 
         if (user.roles.any{ it.name == RoleName.ADMINISTRATOR.name }) {
-            throw IllegalStateException("Can't remove ADMINISTRATOR role!")
+            throw AdminRemoveException()
         }
 
         securityEventService.log(
@@ -141,9 +144,7 @@ class AdminService(
         val user = userService.findByEmail(validEmail)
             ?: throw UserNotFoundException()
 
-        if(user.roles.any{ it.name == RoleName.ADMINISTRATOR.name }){
-            throw IllegalStateException("Can't lock the ADMINISTRATOR!")
-        }
+        if(user.roles.any{ it.name == RoleName.ADMINISTRATOR.name }) throw AdminLockException()
 
         when(accessRequest.operation){
             OperationAccess.LOCK -> {
