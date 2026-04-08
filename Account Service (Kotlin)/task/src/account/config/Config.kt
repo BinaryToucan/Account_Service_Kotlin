@@ -1,6 +1,5 @@
 package account.config
 
-import account.config.point.RestAuthenticationEntryPoint
 import account.config.point.CustomAuthFailurePoint
 import account.handler.CustomAccessDeniedHandler
 import account.user.role.RoleName
@@ -17,162 +16,66 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.transaction.TransactionDefinition.withDefaults
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 class Config(
-    private val restAuthenticationEntryPoint: RestAuthenticationEntryPoint,
     private val customAuthFailurePoint: CustomAuthFailurePoint,
     private val customAccessDeniedHandler: CustomAccessDeniedHandler
 ) {
 
     @Bean
-    @Order(1) // самый высокий приоритет
+    @Order(1)
     fun h2ConsoleSecurity(http: HttpSecurity): SecurityFilterChain {
         http {
-            securityMatcher("/h2-console/**") // применяется только к H2
+            securityMatcher("/h2-console/**")
             authorizeHttpRequests {
                 authorize(anyRequest, permitAll)
             }
-            headers { frameOptions { disable() } } // для iframe
-            csrf { disable() } // отключаем CSRF для консоли
-            sessionManagement { sessionCreationPolicy = SessionCreationPolicy.IF_REQUIRED }
+            headers { frameOptions { disable() } }
+            csrf { disable() }
         }
         return http.build()
     }
 
     @Bean
-    @Order(2)
-    fun adminSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        http{
-            securityMatcher("/api/admin/**")
-            authorizeHttpRequests {
-                authorize(anyRequest, hasRole("ADMINISTRATOR"))
-            }
-            // Enable HTTP Basic authentication
-            httpBasic {
-                withDefaults()
-            }
-            headers {
-                frameOptions{
-                    disable()
-                }
-            }
-            // Disable CSRF protection for simplicity in this example
-            // (consider security implications in a real application)
-            csrf {
-                disable()
-            }
-            sessionManagement {
-                sessionCreationPolicy = SessionCreationPolicy.STATELESS
-            }
-            exceptionHandling {
-                accessDeniedHandler = customAccessDeniedHandler
-                authenticationEntryPoint = customAuthFailurePoint
-            }
-        }
-
-        return http.build()
-    }
-
-    @Bean
-    @Order(3)
-    fun businessSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        http{
-            securityMatcher("/api/acct/**")
-            authorizeHttpRequests {
-                authorize(anyRequest, hasRole(RoleName.ACCOUNTANT.name))
-            }
-            // Enable HTTP Basic authentication
-            httpBasic {
-                withDefaults()
-            }
-            headers {
-                frameOptions{
-                    disable()
-                }
-            }
-            // Disable CSRF protection for simplicity in this example
-            // (consider security implications in a real application)
-            csrf {
-                disable()
-            }
-            sessionManagement {
-                sessionCreationPolicy = SessionCreationPolicy.STATELESS
-            }
-            exceptionHandling {
-                accessDeniedHandler = customAccessDeniedHandler
-                authenticationEntryPoint = customAuthFailurePoint
-            }
-        }
-
-        return http.build()
-    }
-
-    @Bean
-    @Order(3)
-    fun auditorSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        http{
-            securityMatcher("/api/security/**")
-            authorizeHttpRequests {
-                authorize(anyRequest, hasRole(RoleName.AUDITOR.name))
-            }
-            // Enable HTTP Basic authentication
-            httpBasic {
-                withDefaults()
-            }
-            headers {
-                frameOptions{
-                    disable()
-                }
-            }
-            // Disable CSRF protection for simplicity in this example
-            // (consider security implications in a real application)
-            csrf {
-                disable()
-            }
-            sessionManagement {
-                sessionCreationPolicy = SessionCreationPolicy.STATELESS
-            }
-            exceptionHandling {
-                accessDeniedHandler = customAccessDeniedHandler
-                authenticationEntryPoint = customAuthFailurePoint
-
-            }
-        }
-
-        return http.build()
-    }
-
-    @Bean
-    open fun defaultSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http {
             authorizeHttpRequests {
+
+                // --- PUBLIC ---
                 authorize("/actuator/shutdown", permitAll)
-                authorize("/api/auth/changepass", authenticated)
+
+                // --- AUTHENTICATED ---
                 authorize("/api/auth/**", permitAll)
-                authorize("/api/empl/**", hasAnyRole(RoleName.ACCOUNTANT.name, RoleName.USER.name))
+                authorize("/api/auth/changepass", authenticated)
+
+                // --- ROLE BASED ---
+                authorize("/api/admin/**", hasRole("ADMINISTRATOR"))
+                authorize("/api/acct/**", hasRole(RoleName.ACCOUNTANT.name))
+                authorize("/api/security/**", hasRole(RoleName.AUDITOR.name))
+                authorize("/api/empl/**", hasAnyRole(
+                    RoleName.ACCOUNTANT.name,
+                    RoleName.USER.name
+                ))
+
+                // --- DEFAULT ---
                 authorize(anyRequest, authenticated)
             }
-            // Enable HTTP Basic authentication
-            httpBasic {
-                withDefaults()
-            }
+
+            httpBasic { }
+
+            csrf { disable() }
+
             headers {
-                frameOptions{
-                    disable()
-                }
+                frameOptions { disable() }
             }
-            // Disable CSRF protection for simplicity in this example
-            // (consider security implications in a real application)
-            csrf {
-                disable()
-            }
+
             sessionManagement {
                 sessionCreationPolicy = SessionCreationPolicy.STATELESS
             }
+
             exceptionHandling {
                 accessDeniedHandler = customAccessDeniedHandler
                 authenticationEntryPoint = customAuthFailurePoint
@@ -181,6 +84,8 @@ class Config(
 
         return http.build()
     }
+
+
 
     @Bean
     fun authenticationEventPublisher(): AuthenticationEventPublisher {
