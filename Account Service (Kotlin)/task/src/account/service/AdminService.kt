@@ -177,7 +177,6 @@ class AdminService(
                     "User ${user.email} unlocked!"
                 )
             }
-            else -> throw IllegalStateException("Unknown operation")
         }
     }
 }
